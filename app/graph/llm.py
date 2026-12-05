@@ -65,11 +65,16 @@ def deepseek(settings: LLMSettings) -> Complete:
 
 
 def ask(
-    complete: Complete, system: str, user: str, model: type[Output], deadline: float
+    complete: Complete,
+    system: str,
+    user: str,
+    model: type[Output],
+    deadline: float,
+    attempts: int = ATTEMPTS,
 ) -> Output | None:
-    """Call the LLM with one retry. None means the output stayed invalid."""
+    """Call the LLM, by default with one retry. None means the output stayed invalid."""
     failure: Exception | None = None
-    for _ in range(ATTEMPTS):
+    for _ in range(attempts):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise DependencyUnavailable("request budget exhausted")

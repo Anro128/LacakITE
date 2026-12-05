@@ -3,11 +3,21 @@
 from datetime import date
 from typing import Literal, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.schemas import Answer, Outcome, Status
 
 Intent = Literal["content", "status", "history", "verdict", "out_of_scope", "ambiguous"]
+# A fixed list, so that no user text can reach the web query through the topic.
+TOPICS = (
+    "kesusilaan",
+    "perjudian",
+    "pencemaran nama baik",
+    "pemerasan dan pengancaman",
+    "berita bohong",
+    "ujaran kebencian",
+    "ancaman kekerasan",
+)
 
 
 class Reference(BaseModel):
@@ -29,12 +39,24 @@ class Analysis(BaseModel):
     references: list[Reference] = Field(default=[], max_length=5)
     as_of: date | None = None
     clarifying_question: str | None = Field(default=None, max_length=300)
+    needs_recent: bool = False
+    topic: str | None = None
+
+    @field_validator("topic", mode="before")
+    @classmethod
+    def only_known_topics(cls, value: object) -> object:
+        return value if value in TOPICS else None
 
 
 class Draft(BaseModel):
     found: bool
     answer: str = Field(default="", max_length=4000)
+    web_answer: str = Field(default="", max_length=2000)
     citations: list[str] = Field(default=[], max_length=30)
+
+
+class Grade(BaseModel):
+    sufficient: bool
 
 
 class State(TypedDict, total=False):
@@ -51,4 +73,9 @@ class State(TypedDict, total=False):
     outcome: Outcome
     answer: str
     citations: list[str]
+    web_needed: bool
+    web_attempted: bool
+    web_checked: bool
+    web_note: str
+    web_answer: str
     result: Answer
