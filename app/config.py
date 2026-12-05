@@ -22,6 +22,16 @@ class LLMSettings(Settings):
     tavily_api_key: SecretStr | None = None
 
 
+class ApiUserSettings(Settings):
+    """The read-only database login used by the API."""
+
+    api_database_url: PostgresDsn
+
+
+class ApiSettings(LLMSettings, ApiUserSettings):
+    pass
+
+
 SettingsType = TypeVar("SettingsType", bound=Settings)
 
 

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LacakITE: status ketentuan UU ITE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>LacakITE</h1>
+    <p>Cek apakah ketentuan UU ITE berlaku pada tanggal tertentu. Bukan nasihat hukum.</p>
+
+    <form id="form">
+      <label for="question">Pertanyaan</label>
+      <textarea id="question" maxlength="1000" rows="3" required
+        placeholder="Contoh: Apakah Pasal 27 ayat (3) UU ITE masih berlaku?"></textarea>
+      <label for="as-of">Tanggal acuan (opsional)</label>
+      <input id="as-of" type="date">
+      <button id="submit" type="submit">Tanyakan</button>
+    </form>
+
+    <p id="empty">Belum ada pertanyaan. Tulis pertanyaan lalu tekan Tanyakan.</p>
+    <p id="loading" role="status" hidden>Mencari jawaban...</p>
+    <p id="error" role="alert" hidden></p>
+
+    <section id="result" aria-live="polite" hidden>
+      <h2 id="outcome"></h2>
+      <p id="answer"></p>
+      <div id="status-block">
+        <h3>Status ketentuan</h3>
+        <ul id="statuses"></ul>
+      </div>
+      <div id="source-block">
+        <h3>Sumber</h3>
+        <ul id="sources"></ul>
+      </div>
+      <p id="web"></p>
+      <p id="disclaimer"></p>
+      <p id="request-id"></p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

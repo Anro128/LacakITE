@@ -56,16 +56,22 @@ def build_graph(conn: psycopg.Connection, complete: Complete, embed: Embed, sear
     return graph.compile()
 
 
-def answer_question(graph, question: str, as_of: date | None = None) -> Answer:
-    state = graph.invoke(
+def run_graph(graph, question: str, as_of: date | str | None, request_id: str) -> State:
+    """Return the final state; the evaluation also inspects retrieval and routing."""
+    return graph.invoke(
         {
-            "request_id": str(uuid.uuid4()),
+            "request_id": request_id,
             "deadline": time.monotonic() + REQUEST_BUDGET_SECONDS,
             "question": question,
-            "requested_as_of": as_of,
+            "requested_as_of": date.fromisoformat(as_of) if isinstance(as_of, str) else as_of,
         }
     )
-    return state["result"]
+
+
+def answer_question(
+    graph, question: str, as_of: date | None = None, request_id: str | None = None
+) -> Answer:
+    return run_graph(graph, question, as_of, request_id or str(uuid.uuid4()))["result"]
 
 
 def main() -> None:

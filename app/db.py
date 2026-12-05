@@ -1,11 +1,13 @@
-"""Database connection and SQL migrations: python -m app.db up|down"""
+"""Database connection and SQL migrations: python -m app.db up|down|api-user"""
 
 import sys
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
+from pydantic import PostgresDsn
 
-from app.config import load_settings
+from app.config import ApiUserSettings, load_settings
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 TIMEOUT_SECONDS = 3
@@ -42,9 +44,34 @@ def migrate(conn: psycopg.Connection, direction: str) -> list[str]:
     return changed
 
 
+def create_api_user(conn: psycopg.Connection, url: PostgresDsn) -> str:
+    """Create or update the API login, which can only read. Run after migrating."""
+    host = url.hosts()[0]
+    name, password = host["username"], host["password"]
+    if not name or not password:
+        raise ValueError("API_DATABASE_URL needs a user and a password")
+    if name == conn.info.user:
+        raise ValueError("API_DATABASE_URL must use a different user than DATABASE_URL")
+    user = sql.Identifier(name)
+    with conn.transaction():
+        exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (name,)).fetchone()
+        verb = sql.SQL("ALTER" if exists else "CREATE")
+        conn.execute(
+            sql.SQL("{} ROLE {} LOGIN PASSWORD {}").format(verb, user, sql.Literal(password))
+        )
+        conn.execute(sql.SQL("GRANT lacakite_readonly TO {}").format(user))
+        conn.execute(sql.SQL("ALTER ROLE {} SET default_transaction_read_only = on").format(user))
+    return name
+
+
 def main() -> None:
     if len(sys.argv) != 2:
-        sys.exit("usage: python -m app.db up|down")
+        sys.exit("usage: python -m app.db up|down|api-user")
+    if sys.argv[1] == "api-user":
+        settings = load_settings(ApiUserSettings)
+        with connect(str(settings.database_url)) as conn:
+            print("ready:", create_api_user(conn, settings.api_database_url))
+        return
     with connect(str(load_settings().database_url)) as conn:
         print(migrate(conn, sys.argv[1]) or "nothing to do")
 
