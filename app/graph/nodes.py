@@ -1,6 +1,7 @@
 """Graph nodes: input_guard, analyze, retrieve, resolve_status, generate, output_guard."""
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -98,8 +99,14 @@ def analyze(state: State, complete: Complete) -> State:
     return update | {"analysis": analysis}
 
 
+def is_written(article: str, question: str) -> bool:
+    return bool(re.search(rf"(?<!\d){article}(?![0-9A-Za-z])", question, re.IGNORECASE))
+
+
 def retrieve(state: State, conn: psycopg.Connection, embed: Embed) -> State:
-    requested = state["analysis"].references
+    suggested = state["analysis"].references
+    # Only article numbers written in the question may narrow the search; the model can guess wrong.
+    requested = [item for item in suggested if is_written(item.article, state["question"])]
     found = {item.label: known_references(conn, item) for item in requested}
     references = list(dict.fromkeys(r for matches in found.values() for r in matches))
     missing = [label for label, matches in found.items() if not matches]
@@ -108,7 +115,8 @@ def retrieve(state: State, conn: psycopg.Connection, embed: Embed) -> State:
     if references or not requested:
         chunks = search_chunks(conn, state["question"], references, state["as_of"], embed)
     if not requested:
-        references = list(dict.fromkeys(chunk["reference"] for chunk in chunks))
+        hints = [r for item in suggested for r in known_references(conn, item)]
+        references = list(dict.fromkeys([chunk["reference"] for chunk in chunks] + hints))
     return {"references": (references + missing)[:MAX_REFERENCES], "chunks": chunks}
 
 

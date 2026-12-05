@@ -1,5 +1,7 @@
 """BAAI/bge-m3 embeddings, stored in chunks.embedding."""
 
+import os
+
 import psycopg
 
 from app.retrieval.search import Embed
@@ -10,6 +12,9 @@ REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
 
 def load_embedder() -> Embed:
     """Load the model once; the first run downloads it."""
+    # The pinned revision has no safetensors file, so transformers would otherwise download an
+    # unpinned 2.3 GB conversion in a background thread that delays process exit.
+    os.environ["DISABLE_SAFETENSORS_CONVERSION"] = "1"
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(MODEL, revision=REVISION)

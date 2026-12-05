@@ -162,7 +162,7 @@ def test_unchecked_data_is_unverified(db):
 
 def test_unknown_article_is_not_found_without_a_second_call(db):
     llm = FakeLLM(analysis(article="99", paragraph=None))
-    result = run(db, llm)
+    result = run(db, llm, "Apa isi Pasal 99?")
     assert result.outcome == "not_found"
     assert statuses(result) == {"Pasal 99": ("unverified", [])}
     assert len(llm.calls) == 1
@@ -208,6 +208,18 @@ def test_verdict_request_gets_provisions_without_a_conclusion(db):
 def test_topic_question_uses_search(db):
     result = run(db, FakeLLM(analysis(article=None), cite_first), "aturan judi")
     assert statuses(result) == {"Pasal 2": ("in_force", [])}
+
+
+@pytest.mark.parametrize(
+    ("question", "searches_everything"),
+    [("aturan judi", True), ("aturan judi di pasal 1", False)],
+)
+def test_only_a_written_article_narrows_the_search(db, question, searches_everything):
+    llm = FakeLLM(analysis(article="1", paragraph=None), cite_first)
+    run(db, llm, question, as_of=date(2020, 1, 1))
+    titles = [s["title"] for s in json.loads(llm.calls[1])["sources"]]
+    # Pasal 2 is always a source as the replacement; its chunk appears only through search.
+    assert any("Batang tubuh Pasal 2" in title for title in titles) is searches_everything
 
 
 def test_database_failure_is_not_reported_as_not_found(db):
