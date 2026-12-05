@@ -18,6 +18,8 @@ class LLMSettings(Settings):
 
     deepseek_api_key: SecretStr = Field(min_length=1)
     llm_model: str = Field(default="deepseek-flash", min_length=1)
+    # Empty means Tavily keyless access.
+    tavily_api_key: SecretStr | None = None
 
 
 SettingsType = TypeVar("SettingsType", bound=Settings)

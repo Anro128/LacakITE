@@ -176,7 +176,7 @@ These are targets and assumptions. None has been measured.
 ## 13. Security and privacy
 
 - Only the search tool from the MCP server is allowed, enforced in code.
-- Allowed web domains: peraturan.bpk.go.id, peraturan.go.id, mkri.id, and listed official JDIH domains. Result URLs are checked again in code.
+- Allowed web domains: peraturan.bpk.go.id, peraturan.go.id, mkri.id, www.mkri.id, s.mkri.id, and these JDIH domains: jdih.komdigi.go.id, jdih.setneg.go.id, jdih.kemenkeu.go.id. Result URLs are checked again in code.
 - Web queries are built from article references and topic, not raw user text.
 - PDF and web content is treated as data; instructions inside it are ignored.
 - Secrets come from environment variables and never appear in prompts, URLs, or logs.
@@ -195,7 +195,7 @@ These are targets and assumptions. None has been measured.
 | PDF parsing | Docling, OCR only for scanned pages |
 | Embeddings | `BAAI/bge-m3` as first candidate, not yet tested on this data |
 | LLM | Configurable, not yet chosen |
-| Web search | Tavily MCP through `langchain[mcp]` 1.4.0 or later (beta, pin the version) |
+| Web search | Tavily MCP through `langchain[mcp]` 1.4.0 (beta, pinned). The API key is sent in the `Authorization` header; without a key, keyless access is used |
 | Local runtime | Docker Compose |
 
 ## 15. Evaluation
@@ -240,5 +240,4 @@ Each migration has a down migration. Dependencies are pinned and configuration i
 - Which LLM and provider, and what monthly budget?
 - Which MK rulings fall within scope?
 - Are the UU 11/2008 and 19/2016 PDFs searchable or scanned?
-- How does Tavily's remote MCP server accept the API key?
 - Should the UI be in Indonesian only? Assumption: yes.

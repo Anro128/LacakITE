@@ -66,7 +66,8 @@ def sources(url="https://peraturan.bpk.go.id/x"):
     ],
 )
 def test_check_answer(answer, citations, available, reason):
-    assert guards.check_answer(answer, citations, available) == reason
+    available = {k: v | {"origin": "database"} for k, v in available.items()}
+    assert guards.check_answer(answer, "", citations, available) == reason
 
 
 def test_unexpected_input_guard_error_fails_closed(monkeypatch):
@@ -78,3 +79,61 @@ def test_unexpected_input_guard_error_fails_closed(monkeypatch):
 def test_unexpected_output_guard_error_fails_closed():
     with pytest.raises(guards.GuardFailure):
         nodes.output_guard({"request_id": "r1"})
+
+
+MIXED = {
+    "V1": {"origin": "database", "url": "https://peraturan.bpk.go.id/x"},
+    "W1": {"origin": "web", "url": "https://mkri.id/x"},
+}
+
+
+@pytest.mark.parametrize(
+    ("answer", "web_answer", "reason"),
+    [
+        ("Isi [V1].", "Kabar [W1].", None),
+        ("", "Kabar [W1].", None),
+        ("Isi [V1] [W1].", "", "unlabelled_web"),
+        ("Isi [V1].", "Kabar tanpa sumber.", "web_part_without_web_source"),
+        ("Isi [V1].", "Kabar [V1].", "web_part_without_web_source"),
+        ("Isi [V1].", "Lihat https://evil.test [W1]", "disallowed_link"),
+    ],
+)
+def test_web_material_must_stay_in_the_labelled_part(answer, web_answer, reason):
+    assert guards.check_answer(answer, web_answer, ["V1"], MIXED) == reason
+
+
+def web(url, content="isi"):
+    return {"url": url, "title": "", "content": content}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.test/a",
+        "https://mkri.id.evil.test/a",
+        "https://evil.test/?u=https://mkri.id",
+        "https://mkri.id@evil.test/a",
+        "ftp://mkri.id/a",
+        "javascript:alert(1)",
+    ],
+)
+def test_disallowed_domain_is_dropped(url):
+    assert guards.filter_web_results([web(url)]) == ([], 1)
+
+
+def test_web_results_are_limited():
+    results = [web("https://jdih.komdigi.go.id/a", "x" * 5000) for _ in range(9)]
+    kept, dropped = guards.filter_web_results(results + [web("https://mkri.id/b", " ")])
+    assert len(kept) == guards.MAX_WEB_RESULTS and dropped == 5
+    assert len(kept[0]["content"]) == guards.MAX_WEB_TEXT
+    assert kept[0]["title"] == "https://jdih.komdigi.go.id/a"
+
+
+def test_web_query_uses_only_references_and_topic():
+    query = guards.build_web_query(
+        ["Pasal 27A", "Pasal 2", "Pasal 3", "Pasal 4"], "perjudian", True
+    )
+    assert query == (
+        "UU ITE Pasal 27A Pasal 2 Pasal 3 perjudian putusan Mahkamah Konstitusi perubahan terbaru"
+    )
+    assert guards.build_web_query([], None, False) == "UU ITE"
