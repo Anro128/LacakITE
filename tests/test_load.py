@@ -6,9 +6,24 @@ import psycopg
 import pytest
 from pydantic import ValidationError
 
-from app.ingestion.load import DATA, Chunk, Document, Replacement, Version, load, read_rows
+from app.ingestion.load import (
+    DATA,
+    Chunk,
+    Document,
+    Replacement,
+    Ruling,
+    Version,
+    load,
+    read_rows,
+)
 
-TABLES = ["documents", "provision_versions", "provision_replacements", "chunks"]
+TABLES = [
+    "documents",
+    "provision_versions",
+    "provision_replacements",
+    "chunks",
+    "court_rulings",
+]
 PDF = b"synthetic pdf bytes"
 
 
@@ -74,6 +89,18 @@ def data(tmp_path):
         tmp_path / "chunks.csv",
         [{"document": "UU 1/2000", "reference": "Pasal 1", "section_type": "body", "text": "lama"}],
     )
+    write_csv(
+        tmp_path / "court_rulings.csv",
+        [
+            {
+                "ruling_number": "1/PUU/2005",
+                "decided_on": "2005-05-05",
+                "reference": "Pasal 1",
+                "holding_summary": "amar contoh",
+                "document": "UU 1/2000",
+            }
+        ],
+    )
     return tmp_path
 
 
@@ -92,7 +119,7 @@ def test_loading_twice_creates_no_duplicates(conn, data):
     load(conn, data)
     first = counts(conn)
     load(conn, data)
-    assert first == counts(conn) == [1, 3, 1, 1]
+    assert first == counts(conn) == [1, 3, 1, 1, 1]
 
 
 def test_chunk_stores_document_provision_and_section(conn, data):
@@ -119,13 +146,15 @@ def test_changed_text_updates_the_row(conn, data):
         ("provision_history.csv", {"changed_by": "UU 9/1999"}, "unknown document"),
         ("provision_replacements.csv", {"replacement_reference": "Pasal 9"}, "missing version"),
         ("chunks.csv", {"reference": "Pasal 9"}, "expected one version"),
+        ("court_rulings.csv", {"reference": "Pasal 9"}, "missing provision"),
+        ("court_rulings.csv", {"document": "UU 9/1999"}, "unknown document"),
     ],
 )
 def test_bad_data_writes_nothing(conn, data, file, changes, message):
     edit_csv(data / file, **changes)
     with pytest.raises(ValueError, match=message):
         load(conn, data)
-    assert counts(conn) == [0, 0, 0, 0]
+    assert counts(conn) == [0, 0, 0, 0, 0]
 
 
 def test_same_document_from_a_different_file_is_rejected(conn, data):
@@ -158,14 +187,14 @@ def test_invalid_history_row_is_rejected_before_the_database(conn, data, changes
     edit_csv(data / "provision_history.csv", **changes)
     with pytest.raises(ValidationError):
         load(conn, data)
-    assert counts(conn) == [0, 0, 0, 0]
+    assert counts(conn) == [0, 0, 0, 0, 0]
 
 
 def test_overlapping_periods_are_rejected(conn, data):
     edit_csv(data / "provision_history.csv", valid_to="2011-01-01")
     with pytest.raises(psycopg.errors.ExclusionViolation):
         load(conn, data)
-    assert counts(conn) == [0, 0, 0, 0]
+    assert counts(conn) == [0, 0, 0, 0, 0]
 
 
 @pytest.mark.parametrize(
@@ -175,6 +204,7 @@ def test_overlapping_periods_are_rejected(conn, data):
         ("provision_history.csv", Version),
         ("provision_replacements.csv", Replacement),
         ("chunks.csv", Chunk),
+        ("court_rulings.csv", Ruling),
     ],
 )
 def test_committed_data_files_are_valid(file, model):
