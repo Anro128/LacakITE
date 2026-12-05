@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 from app.config import load_settings
 from app.db import connect
+from app.retrieval.embedding import embed_missing, load_embedder
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 RowType = TypeVar("RowType", bound="Row")
@@ -76,6 +77,14 @@ class Chunk(Row):
     reference: str
     section_type: Literal["body", "elucidation"]
     text: str
+
+
+class Ruling(Row):
+    ruling_number: str
+    decided_on: date
+    reference: str
+    holding_summary: str
+    document: str
 
 
 def read_rows(path: Path, model: type[RowType]) -> list[RowType]:
@@ -145,6 +154,7 @@ def load(conn: psycopg.Connection, data: Path) -> None:
     versions = read_rows(data / "provision_history.csv", Version)
     replacements = read_rows(data / "provision_replacements.csv", Replacement)
     chunks = read_rows(data / "chunks.csv", Chunk)
+    rulings = read_rows(data / "court_rulings.csv", Ruling)
     for document in documents:
         check_hash(data / "pdf" / document.file, document.sha256)
     keys = [(c.document, c.reference, c.section_type) for c in chunks]
@@ -194,11 +204,42 @@ def load(conn: psycopg.Connection, data: Path) -> None:
                 (document_ids[chunk.document], targets[0], chunk.section_type, chunk.text),
             )
 
+        for ruling in rulings:
+            if ruling.document not in document_ids:
+                raise ValueError(f"unknown document in rulings: {ruling.document}")
+            if not any(version.reference == ruling.reference for version in versions):
+                raise ValueError(f"ruling points to a missing provision: {ruling.reference}")
+            conn.execute(
+                """
+                INSERT INTO court_rulings
+                    (ruling_number, decided_on, reference, holding_summary, document_id)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (ruling_number, reference) DO UPDATE
+                SET decided_on = EXCLUDED.decided_on,
+                    holding_summary = EXCLUDED.holding_summary,
+                    document_id = EXCLUDED.document_id
+                """,
+                (
+                    ruling.ruling_number,
+                    ruling.decided_on,
+                    ruling.reference,
+                    ruling.holding_summary,
+                    document_ids[ruling.document],
+                ),
+            )
+
 
 def main() -> None:
     with connect(str(load_settings().database_url)) as conn:
         load(conn, DATA)
-        for table in ("documents", "provision_versions", "provision_replacements", "chunks"):
+        print("embedded", embed_missing(conn, load_embedder()))
+        for table in (
+            "documents",
+            "provision_versions",
+            "provision_replacements",
+            "court_rulings",
+            "chunks",
+        ):
             query = psycopg.sql.SQL("SELECT count(*) FROM {}").format(psycopg.sql.Identifier(table))
             print(table, conn.execute(query).fetchone()[0])
 
