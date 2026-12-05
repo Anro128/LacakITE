@@ -1,0 +1,28 @@
+[project]
+name = "lacakite"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "docling==2.156.0",
+    "psycopg[binary]==3.3.9",
+    "pydantic==2.14.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
