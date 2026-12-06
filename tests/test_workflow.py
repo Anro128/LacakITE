@@ -237,6 +237,32 @@ def test_only_a_written_article_narrows_the_search(db, question, searches_everyt
     assert any("Batang tubuh Pasal 2" in title for title in titles) is searches_everything
 
 
+@pytest.mark.parametrize(
+    ("question", "shown"),
+    [
+        ("aturan judi", {"Pasal 2"}),
+        ("aturan judi di pasal 1", {"Pasal 1 ayat (1)", "Pasal 2"}),
+    ],
+)
+def test_topic_search_shows_only_cited_provisions(db, question, shown):
+    def cite_pasal_2(request):
+        source = next(
+            s["id"]
+            for s in request["sources"]
+            if "Batang tubuh Pasal 2" in s["title"] or "Pasal 2 (periode" in s["title"]
+        )
+        return {"found": True, "answer": f"Jawaban [{source}].", "citations": [source]}
+
+    llm = FakeLLM(analysis(article="1", paragraph=None), cite_pasal_2)
+    result = run(db, llm, question, as_of=date(2020, 1, 1))
+    assert set(statuses(result)) == shown
+
+
+def test_topic_search_without_an_answer_shows_no_statuses(db):
+    result = run(db, FakeLLM(analysis(article=None), {"found": False}), "aturan judi")
+    assert result.outcome == "not_found" and result.statuses == []
+
+
 def test_database_failure_is_not_reported_as_not_found(db):
     def broken(texts):
         raise psycopg.OperationalError("down")

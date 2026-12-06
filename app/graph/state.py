@@ -50,9 +50,9 @@ class Analysis(BaseModel):
 
 class Draft(BaseModel):
     found: bool
-    answer: str = Field(default="", max_length=4000)
-    web_answer: str = Field(default="", max_length=2000)
-    citations: list[str] = Field(default=[], max_length=30)
+    answer: str = Field(default="", max_length=8000)
+    web_answer: str = Field(default="", max_length=3000)
+    citations: list[str] = Field(default=[], max_length=60)
 
 
 class Grade(BaseModel):
@@ -67,6 +67,7 @@ class State(TypedDict, total=False):
     as_of: date
     analysis: Analysis
     references: list[str]
+    topic_search: bool
     chunks: list[dict]
     statuses: list[Status]
     sources: dict[str, dict]

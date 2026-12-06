@@ -209,3 +209,37 @@ def test_overlapping_periods_are_rejected(conn, data):
 )
 def test_committed_data_files_are_valid(file, model):
     assert read_rows(DATA / file, model)
+
+
+def test_committed_history_and_chunks_load_consistently(conn, tmp_path):
+    """The reviewed files satisfy every constraint. PDFs are not committed, so they are faked."""
+    (tmp_path / "pdf").mkdir()
+    documents = read_rows(DATA / "documents.csv", Document)
+    rows = []
+    for document in documents:
+        content = document.key.encode()
+        (tmp_path / "pdf" / document.file).write_bytes(content)
+        rows.append(
+            document.model_dump(mode="json")
+            | {
+                "sha256": hashlib.sha256(content).hexdigest(),
+                "articles": " ".join(document.articles),
+            }
+        )
+    write_csv(tmp_path / "documents.csv", rows)
+    for name in ("provision_history", "provision_replacements", "court_rulings", "chunks"):
+        (tmp_path / f"{name}.csv").write_bytes((DATA / f"{name}.csv").read_bytes())
+    conn.execute("TRUNCATE documents, provision_versions CASCADE")
+    load(conn, tmp_path)
+    load(conn, tmp_path)
+    expected = [
+        len(read_rows(DATA / f"{name}.csv", model))
+        for name, model in [("documents", Document), ("provision_history", Version)]
+    ]
+    assert counts(conn)[:2] == expected
+    missing = conn.execute(
+        "SELECT reference FROM provision_versions v WHERE text IS NOT NULL "
+        "AND changed_by IN (SELECT id FROM documents WHERE number = 1 AND year = 2024) "
+        "AND NOT EXISTS (SELECT 1 FROM chunks c WHERE c.provision_version_id = v.id)"
+    ).fetchall()
+    assert missing == []
