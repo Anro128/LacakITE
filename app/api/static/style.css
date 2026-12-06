@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; margin: 0; line-height: 1.5; }
+main { max-width: 46rem; margin: 0 auto; padding: 1.5rem; }
+form { display: grid; gap: 0.5rem; }
+textarea, input, button { font: inherit; padding: 0.5rem; }
+input, button { justify-self: start; }
+#answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+#sources { overflow-wrap: anywhere; }
+#error { border-left: 4px solid #c0392b; padding-left: 0.75rem; }
+#disclaimer { font-weight: 600; }
+#web, #request-id { font-size: 0.85rem; opacity: 0.75; }
+li.in_force { border-left: 4px solid #27ae60; }
+li.amended { border-left: 4px solid #2980b9; }
+li.revoked { border-left: 4px solid #c0392b; }
+li.unverified { border-left: 4px solid #f39c12; }
+li.web { border-left: 4px dashed #f39c12; }
+#statuses, #sources { list-style: none; padding: 0; }
+#statuses li, #sources li { padding-left: 0.6rem; margin-bottom: 0.4rem; }
