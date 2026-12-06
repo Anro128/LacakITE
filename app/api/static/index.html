@@ -3,43 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>LacakITE: status ketentuan UU ITE</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>LacakITE</h1>
-    <p>Cek apakah ketentuan UU ITE berlaku pada tanggal tertentu. Bukan nasihat hukum.</p>
-
-    <form id="form">
-      <label for="question">Pertanyaan</label>
-      <textarea id="question" maxlength="1000" rows="3" required
-        placeholder="Contoh: Apakah Pasal 27 ayat (3) UU ITE masih berlaku?"></textarea>
-      <label for="as-of">Tanggal acuan (opsional)</label>
-      <input id="as-of" type="date">
-      <button id="submit" type="submit">Tanyakan</button>
-    </form>
-
-    <p id="empty">Belum ada pertanyaan. Tulis pertanyaan lalu tekan Tanyakan.</p>
-    <p id="loading" role="status" hidden>Mencari jawaban...</p>
-    <p id="error" role="alert" hidden></p>
-
-    <section id="result" aria-live="polite" hidden>
-      <h2 id="outcome"></h2>
-      <p id="answer"></p>
-      <div id="status-block">
-        <h3>Status ketentuan</h3>
-        <ul id="statuses"></ul>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
+          <path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/>
+        </svg>
+        <span class="brand-name">LacakITE</span>
+        <span class="brand-sub">Status ketentuan UU ITE</span>
       </div>
-      <div id="source-block">
-        <h3>Sumber</h3>
-        <ul id="sources"></ul>
-      </div>
-      <p id="web"></p>
-      <p id="disclaimer"></p>
-      <p id="request-id"></p>
-    </section>
-  </main>
+      <button id="reset" class="btn" type="button" hidden>Percakapan baru</button>
+    </header>
+
+    <main id="log" class="log" role="log" aria-live="polite" aria-label="Percakapan">
+      <section id="welcome" class="welcome">
+        <h1>Tanyakan status ketentuan UU ITE</h1>
+        <p>Cek apakah suatu pasal berlaku pada tanggal tertentu, apa bunyinya, dan bagaimana
+          riwayat perubahannya. Setiap jawaban disertai sumber.</p>
+        <ul class="examples" aria-label="Contoh pertanyaan">
+          <li><button class="example" type="button">Apakah Pasal 27 ayat (3) masih berlaku?</button></li>
+          <li><button class="example" type="button">Apa bunyi Pasal 27 ayat (1) pada tahun 2010?</button></li>
+          <li><button class="example" type="button">Pasal apa yang mengatur hukuman menyebar berita bohong?</button></li>
+          <li><button class="example" type="button">Apa bunyi Pasal 45B dan ancaman pidananya?</button></li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="composer-wrap">
+      <form id="form" class="composer">
+        <label class="sr-only" for="question">Pertanyaan</label>
+        <textarea id="question" rows="1" maxlength="1000" required
+          placeholder="Tulis pertanyaan tentang UU ITE"></textarea>
+        <div class="composer-bar">
+          <label class="date-label" for="as-of">Tanggal acuan</label>
+          <input id="as-of" type="date">
+          <span id="counter" class="counter"></span>
+          <button id="submit" class="btn primary" type="submit">Kirim</button>
+        </div>
+      </form>
+      <p class="note">Bukan nasihat hukum. Setiap pertanyaan dijawab sendiri-sendiri; pertanyaan
+        sebelumnya tidak diingat.</p>
+    </footer>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
