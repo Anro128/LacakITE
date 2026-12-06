@@ -110,6 +110,19 @@ def test_revoked_provision_with_replacement(db):
     assert result.web_checked is False
 
 
+def test_source_titles_say_what_the_document_did(db):
+    llm = FakeLLM(analysis("history"), cite_first)
+    run(db, llm, as_of=date(2020, 1, 1))
+    titles = [s["title"] for s in json.loads(llm.calls[-1])["sources"]]
+    assert "Pasal 1 ayat (1), menurut UU 1/2000 (periode 2000-01-01 sampai 2010-01-01)" in titles
+    assert "Pasal 1 ayat (1), dicabut oleh UU 1/2000 (periode 2010-01-01 sampai sekarang)" in titles
+    db.execute("UPDATE provision_versions SET verified_at = NULL")
+    llm = FakeLLM(analysis("history"), cite_first)
+    run(db, llm, as_of=date(2020, 1, 1))
+    titles = [s["title"] for s in json.loads(llm.calls[-1])["sources"]]
+    assert all("belum diverifikasi (UU 1/2000)" in t for t in titles if t.startswith("Pasal 1"))
+
+
 def test_past_date_taken_from_the_question(db):
     result = run(db, FakeLLM(analysis(as_of="2005-06-01"), cite_first))
     assert result.as_of == date(2005, 6, 1)
@@ -249,7 +262,7 @@ def test_topic_search_shows_only_cited_provisions(db, question, shown):
         source = next(
             s["id"]
             for s in request["sources"]
-            if "Batang tubuh Pasal 2" in s["title"] or "Pasal 2 (periode" in s["title"]
+            if "Batang tubuh Pasal 2" in s["title"] or s["title"].startswith("Pasal 2,")
         )
         return {"found": True, "answer": f"Jawaban [{source}].", "citations": [source]}
 
