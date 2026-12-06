@@ -17,7 +17,7 @@ from app.tools.web_search import Search, WebSearchFailed
 
 # Western Indonesia Time has no daylight saving, so a fixed offset equals Asia/Jakarta.
 JAKARTA = timezone(timedelta(hours=7))
-MAX_REFERENCES = 10
+MAX_REFERENCES = 16
 # Time left for generate after the web search.
 GENERATE_RESERVE_SECONDS = 8
 
@@ -140,7 +140,11 @@ def retrieve(state: State, conn: psycopg.Connection, embed: Embed) -> State:
     if not requested:
         hints = [r for item in suggested for r in known_references(conn, item)]
         references = list(dict.fromkeys([chunk["reference"] for chunk in chunks] + hints))
-    return {"references": (references + missing)[:MAX_REFERENCES], "chunks": chunks}
+    return {
+        "references": (references + missing)[:MAX_REFERENCES],
+        "chunks": chunks,
+        "topic_search": not requested,
+    }
 
 
 def version_source(version: dict) -> dict:
@@ -326,9 +330,20 @@ def generate(state: State, complete: Complete) -> State:
     }
 
 
+def cited_statuses(state: State, cited: set[str]) -> list[Status]:
+    """A topic search also returns unrelated provisions; show only those the answer rests on."""
+    statuses = state.get("statuses", [])
+    if not state.get("topic_search"):
+        return statuses
+    relevant = {state["sources"][source_id]["reference"] for source_id in cited}
+    relevant |= {r for s in statuses if s.reference in relevant for r in s.replaced_by}
+    return [s for s in statuses if s.reference in relevant]
+
+
 def build_result(state: State) -> Answer:
     outcome, answer = state["outcome"], state["answer"]
     sources: list[Source] = []
+    cited: set[str] = set()
     if outcome == "answered":
         web_answer = state.get("web_answer", "")
         reason = guards.check_answer(answer, web_answer, state["citations"], state["sources"])
@@ -353,7 +368,7 @@ def build_result(state: State) -> Answer:
         answer=answer,
         as_of=as_of,
         # Statuses are taken from the SQL step only, never from model output.
-        statuses=state.get("statuses", []),
+        statuses=cited_statuses(state, cited if outcome == "answered" else set()),
         sources=sources,
         web_checked=state.get("web_checked", False),
         disclaimer=(

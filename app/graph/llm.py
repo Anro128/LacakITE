@@ -14,7 +14,7 @@ from app.config import LLMSettings
 API_URL = "https://api.deepseek.com/chat/completions"
 CALL_TIMEOUT_SECONDS = 15
 ATTEMPTS = 2
-MAX_TOKENS = 1500
+MAX_TOKENS = 3000
 MAX_RESPONSE_BYTES = 1_000_000
 
 # (system prompt, user message, timeout in seconds) -> raw model text
