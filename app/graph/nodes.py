@@ -147,12 +147,20 @@ def retrieve(state: State, conn: psycopg.Connection, embed: Embed) -> State:
     }
 
 
-def version_source(version: dict) -> dict:
+def version_title(version: dict) -> str:
+    """Name the provision first, then what the document did to it in this period."""
+    document, reference = version["document"], version["reference"]
+    # An unchecked row is shown as unverified, so its title must not claim more than that.
+    action = {
+        "revoked": f"dicabut oleh {document}",
+        "unverified": f"belum diverifikasi ({document})",
+    }.get(version["status"], f"menurut {document}")
     end = version["valid_to"] or "sekarang"
-    title = (
-        f"{version['document']}, {version['reference']} "
-        f"(periode {version['valid_from']} sampai {end})"
-    )
+    return f"{reference}, {action} (periode {version['valid_from']} sampai {end})"
+
+
+def version_source(version: dict) -> dict:
+    title = version_title(version)
     return {
         "id": f"V{version['id']}",
         "origin": "database",

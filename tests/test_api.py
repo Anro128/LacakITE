@@ -103,6 +103,21 @@ def test_ui_is_served_with_a_content_security_policy(path):
     assert "default-src 'self'" in response.headers["content-security-policy"]
 
 
+def test_ui_works_under_the_content_security_policy():
+    # The policy allows only same-origin files, so inline styles and scripts would be blocked.
+    page = client().get("/").text
+    assert 'style="' not in page and "<style" not in page
+    assert all(tag.count("src=") for tag in page.split("<script")[1:])
+    assert 'rel="stylesheet"' in page and "https://" not in page.replace("http://", "")
+
+
+def test_ui_shows_numbers_instead_of_source_codes():
+    script = client().get("/app.js").text
+    # Source ids are used as keys only; what the reader sees is the running number.
+    assert "numberSources" in script and "numbers[s.id]" in script
+    assert "`[${s.id}]`" not in script
+
+
 def test_ui_never_interprets_server_text_as_html():
     script = client().get("/app.js").text
     assert "innerHTML" not in script and "textContent" in script
